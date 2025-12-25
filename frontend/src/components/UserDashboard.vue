@@ -1,0 +1,749 @@
+<template>
+  <div id="cnt">
+    <div :class="['main-content', { collapsed: isCollapsed }]">
+      <div id="logo">
+        <img :src="logo" alt="Logo" />
+        <h1>IQArena</h1>
+      </div>
+      <hr>
+      <div id="btns">
+        <router-link class="btn" :to="`/user/${username}/dashboard`">
+          <i class="fa-brands fa-dashcube"></i><span class="btn-txt">Dashboard</span>
+        </router-link>
+        <router-link class="btn" :to="`/user/${username}/dashboard/quiz`">
+          <i class="fa-brands fa-quinscape"></i><span class="btn-txt">Quiz</span>
+        </router-link>
+        <router-link class="btn" :to="`/user/${username}/dashboard/lead`">
+          <i class="fa-solid fa-ranking-star"></i><span class="btn-txt">Leaderboard</span>
+        </router-link>
+        <router-link class="btn" :to="`/user/${username}/dashboard/analysis`">
+          <i class="fa-solid fa-chart-simple"></i><span class="btn-txt">Analytics</span>
+        </router-link>
+        <router-link class="btn" :to="`/user/${username}/dashboard/badges`">
+          <i class="fa-solid fa-award"></i><span class="btn-txt">Badges</span>
+        </router-link>
+      </div>
+      <hr>
+      <div id="profile">
+        <h5>Account Pages</h5>
+        <router-link class="btn" :to="`/user/${username}/dashboard/profile`">
+          <i class="fa-solid fa-user"></i><span class="btn-txt">Profile</span>
+        </router-link>
+        <router-link class="btn" :to="`/user/${username}/dashboard/settings`">
+          <i class="fa-solid fa-cog"></i><span class="btn-txt">Settings</span>
+        </router-link>
+        <div id="dark" class="btn" @click="addDesktop">
+          <i class="fa-solid fa-add"></i> <span>Desktop</span>
+        </div>
+      </div>
+    </div>
+    <div class="second-main-content">
+      <div class="top">
+        <div style="display: flex; align-items: center;gap: 30px;">
+          <button class="btn btn-primary" @click="toggleSidebar"><i class="fa-solid fa-bars"></i></button>
+          <h5 class="hello" style="align-items: flex-end;"><span><img
+                src="https://media.giphy.com/media/hvRJCLFzcasrR4ia7z/giphy.gif" alt=""
+                style="width: 30px;height: 30px;"></span> Yash !!</h5>
+        </div>
+        <div id="search" ref="searchBar">
+          <input type="search" name="search" id="ser-input" placeholder="Search .." v-model="searchText"
+            @input="onSearchInput" @focus="showSearchPopup = true" @blur="onSearchBlur" autocomplete="off" />
+          <i class="fa-solid fa-search"></i>
+          <i class="fa-solid fa-microphone mic" :class="{ 'fa-beat': isListening }" @click="toggleMicrophone"></i>
+          <div v-if="showSearchPopup && filteredResults.length" class="search-popup" :style="popupStyle"
+            @mousedown.prevent>
+            <div v-for="(result, idx) in filteredResults" :key="idx" class="search-result"
+              @mousedown.prevent="selectResult(result)">
+              {{ result.name }}
+            </div>
+          </div>
+        </div>
+        <div class="dropdown">
+          <button type="button" class="btn btn-primary position-relative drop-button">
+            <i class="fas fa-bell" style="margin-right: 10px;"></i><b class="noti">Notification</b>
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+              {{ notifications.length }}
+              <span class="visually-hidden">unread messages</span>
+            </span>
+          </button>
+          <div class="dropdown-content">
+            <div v-for="(notification, idx) in notifications.slice(0, 6)" :key="notification.id">
+              <p>
+                {{ notification.message }}
+                <span style="color: #d4acfb; position: relative;float: right;" @click="markAsRead(notification.id)">
+                  <i class="fas fa-check-double"></i>
+                </span>
+
+              </p>
+              <hr v-if="idx < notifications.length - 1" />
+            </div>
+          </div>
+        </div>
+        <div class="dropdown" @click="logout">
+          <button class="dropbtn btn btn-primary"><i class="fas fa-right-from-bracket"
+              style="margin-right: 10px;"></i><b class="log">Logout</b></button>
+        </div>
+      </div>
+      <div class="mid" style="height: 100vh;">
+        <router-view />
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import logo from "@/assets/logo.png";
+import { Chart, registerables } from "chart.js";
+import apiClient from "../api";
+import notification_sound from '@/assets/new-notification-09-352705.mp3'
+
+Chart.register(...registerables);
+
+export default {
+  name: "UserDashboard",
+  data() {
+    return {
+      notifications: [],
+      isCollapsed: false,
+      logo: logo,
+      searchText: "",
+      isListening: false,
+      previousNotificationCount: 0,
+      recognition: null,
+      showSearchPopup: false,
+      searchResults: [
+
+      ],
+      deferredPrompt: null
+    };
+  },
+
+  computed: {
+    username() {
+      return this.$route.params.username;
+    },
+    filteredResults() {
+      if (!this.searchText) return [];
+      const txt = this.searchText.toLowerCase();
+      return this.searchResults.filter(r => r.name.toLowerCase().includes(txt));
+    },
+    popupStyle() {
+      // Dynamically set width and position of popup to match search bar
+      if (!this.$refs.searchBar) return {};
+      const rect = this.$refs.searchBar.getBoundingClientRect();
+      return {
+        position: "absolute",
+        top: "100%",
+        left: 0,
+        width: rect.width + "px",
+        zIndex: 5000
+      };
+    }
+  },
+
+  mounted() {
+    this.fetchSearchData();
+    setInterval(() => {
+      this.fetchSearchData();
+    }, 10000); // Check every 100ms
+ 
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+    });
+    this.fetchNotifications();
+    setInterval(() => {
+      this.fetchNotifications();
+
+    }, 100000); // Fetch notifications every 10 seconds
+
+  },
+  watch: {
+    notifications(newVal) {
+      if (newVal.length > this.previousNotificationCount) {
+        this.playNotificationSound();
+      }
+
+      // Always update previous count
+      this.previousNotificationCount = newVal.length;
+    }
+  },
+  methods: {
+    playNotificationSound() {
+      const audio = new Audio(notification_sound);
+      audio.volume = 0.5; // Set volume
+      audio.play();
+    },
+    logout() {
+      apiClient.post("/user/logout", {}, {
+        withCredentials: true
+      }).then(() => {
+        localStorage.removeItem("token");
+        this.$router.push('/login');
+      }).catch(error => {
+        console.error("Logout failed:", error);
+      });
+    },
+    toggleSidebar() {
+      this.isCollapsed = !this.isCollapsed;
+    },
+    async fetchSearchData() {
+      try {
+        const response = await apiClient.get("/user/search-data");
+        this.searchResults = response.data;
+      } catch (error) {
+        console.error("Error fetching search data:", error);
+      }
+    },
+    addDesktop() {
+      if (window.matchMedia('(display-mode: standalone)').matches) {
+        alert("App is already installed on your desktop.");
+        return;
+      }
+      if (this.deferredPrompt) {
+        this.deferredPrompt.prompt();
+        this.deferredPrompt.userChoice.then((choiceResult) => {
+          if (choiceResult.outcome === 'accepted') {
+            alert('App will be added to your desktop!');
+          } else {
+            alert('Add to desktop was dismissed.');
+          }
+          this.deferredPrompt = null;
+        });
+      } else {
+        alert("To add this app to your desktop, use your browser's 'Add to Home screen' or 'Install App' option.");
+      }
+    },
+    toggleMicrophone() {
+      if (!this.recognition) {
+        this.initSpeechRecognition();
+      }
+      if (this.isListening) {
+        this.recognition.stop();
+      } else {
+        this.recognition.start();
+      }
+      this.isListening = !this.isListening;
+    },
+    initSpeechRecognition() {
+      const SpeechRecognition =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Speech recognition is not supported in this browser.");
+        return;
+      }
+      this.recognition = new SpeechRecognition();
+      this.recognition.lang = "en-US";
+      this.recognition.interimResults = false;
+      this.recognition.addEventListener("result", (event) => {
+        const transcript = event.results[0][0].transcript;
+        this.searchText = transcript;
+        this.showSearchPopup = true;
+      });
+      this.recognition.addEventListener("error", (event) => {
+        console.error("Speech recognition error:", event);
+        this.isListening = false;
+      });
+      this.recognition.addEventListener("end", () => {
+        this.isListening = false;
+      });
+    },
+    onSearchInput() {
+      this.showSearchPopup = !!this.filteredResults.length;
+    },
+    onSearchBlur(e) {
+      // Delay to allow click on popup
+      setTimeout(() => {
+        this.showSearchPopup = false;
+      }, 150);
+    },
+    selectResult(result) {
+      this.searchText = result.name;
+      this.showSearchPopup = false;
+      if (result.premium == 'Free') {
+        this.$router.push({ name: 'QuizStartting', params: { quizId: result.id, username: this.$route.params.username } });
+      }
+      else {
+        alert("This is a premium quiz. Please go to the Quiz panel to view it or Purchase it.");
+      }
+      
+    },
+    markAsRead(notificationId) {
+      // Remove the notification from the list
+      const response = apiClient.post('/user/notification/read', { id: notificationId }, {
+        withCredentials: true
+      });
+      this.fetchNotifications();
+    },
+    fetchNotifications() {
+      apiClient.get('/user/notifications', { withCredentials: true })
+        .then(response => {
+          this.notifications = response.data;
+        })
+        .catch(error => {
+          console.error("Error fetching notifications:", error);
+        });
+    }
+  },
+
+
+};
+</script>
+
+<style scoped>
+/* ...existing styles... */
+/* Base styles */
+.mid {
+  overflow-y: auto;
+
+  max-height: 84vh;
+}
+
+.mid::-webkit-scrollbar {
+  display: none;
+  /* Hides scrollbar for WebKit browsers */
+}
+
+.dropdown-content i:hover {
+  color: #3dff07;
+}
+
+#search {
+
+
+  background: #f4f4f4;
+
+
+
+  margin: 10px 0;
+  position: relative;
+
+}
+
+#search input {
+  border: none;
+  background: none;
+  outline: none;
+  width: 100%;
+  font-size: 1rem;
+  padding: 10px;
+}
+
+#cnt {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+}
+
+.hello {
+  display: flex;
+}
+
+.second-main-content {
+
+  flex: 1;
+  transition: margin-left 0.3s ease-in-out, width 0.3s ease-in-out;
+  padding: 20px;
+  padding-top: 10px;
+  background: linear-gradient(to bottom, #edd9f3, #ede3ef);
+  height: 100vh;
+  overflow-y: auto;
+  margin-left: 250px;
+  /* Default when sidebar is open */
+  width: calc(100vw - 250px);
+  /* Remaining space */
+}
+
+.main-content {
+  position: fixed;
+  left: 0;
+  top: 0;
+  height: 100vh;
+  width: 250px;
+  /* Default expanded width */
+  background: linear-gradient(to bottom, #db8eef, #efa9f5);
+  color: white;
+  transition: width 0.3s ease-in-out;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+/* When Sidebar is Collapsed */
+.main-content.collapsed {
+  width: 80px;
+}
+
+.main-content.collapsed+.second-main-content {
+  margin-left: 80px;
+  width: calc(100vw - 80px);
+}
+
+/* Collapsed state */
+.main-content.collapsed {
+  width: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  /* Only icons visible */
+}
+
+
+
+.main-content.collapsed #logo h1 {
+  display: none;
+}
+
+
+
+
+.main-content.collapsed .btn {
+  justify-content: center;
+}
+
+.main-content.collapsed .btn i {
+  margin-right: 0;
+}
+
+.main-content.collapsed .btn span,
+.main-content.collapsed h5 {
+  display: none;
+}
+
+
+.main-content.collapsed #btns,
+.main-content.collapsed #profile {
+  margin: 15px;
+  padding: 5px;
+}
+
+.main-content.collapsed #btns .btn,
+.main-content.collapsed #profile .btn {
+  padding: 10px;
+  width: 40px;
+  border-radius: 50%;
+  margin: 5px;
+}
+
+.main-content.collapsed .btn-txt {
+  display: none;
+
+}
+
+@import url("@/assets/styles.css");
+
+
+.dark-mode {
+  background-color: #121212;
+  color: #ffffff;
+}
+
+
+
+.switch {
+  font-size: 10px;
+  position: relative;
+  display: inline-block;
+  width: 3.5em;
+  height: 2em;
+}
+
+.fa-solid {
+  cursor: pointer;
+  ;
+}
+
+/* Hide default HTML checkbox */
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The slider */
+.slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: #d4acfb;
+  border-radius: 50px;
+  transition: all 0.4s cubic-bezier(0.23, 1, 0.320, 1);
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 1.4em;
+  width: 1.4em;
+  left: 0.3em;
+  bottom: 0.3em;
+  background-color: white;
+  border-radius: 50px;
+  box-shadow: 0 0px 20px rgba(0, 0, 0, 0.4);
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.switch input:checked+.slider {
+  background: #b84fce;
+}
+
+.switch input:focus+.slider {
+  box-shadow: 0 0 1px #b84fce;
+}
+
+.switch input:checked+.slider:before {
+  transform: translateX(1.6em);
+  width: 2em;
+  height: 2em;
+  bottom: 0;
+}
+
+.btn-primary {
+  background-color: #e765dc;
+  border: none;
+  color: #fff;
+  transition: background-color 0.3s ease;
+}
+
+.btn-primary:hover {
+  background-color: #b84fce;
+  transform: translateY(-2px);
+}
+
+#btns,
+#profile {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 15px;
+  width: 100%;
+  margin-left: 50px;
+}
+
+#btns .btn,
+#profile .btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 15px;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #fff;
+  text-decoration: none;
+  border-radius: 10px;
+  background: linear-gradient(to right, #b84fce, #c144d7);
+  transition: transform 0.3s ease, background 0.3s ease;
+}
+
+#btns .btn:hover,
+#profile .btn:hover {
+  background: #e1acf5;
+  transform: translateX(5px);
+}
+
+#profile h5 {
+  margin-bottom: 15px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+#dark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+}
+
+
+
+
+hr {
+  width: 80%;
+  border: .5px solid #db09bb;
+  box-shadow: 0 0 10px rgba(218, 23, 221, 0.1);
+  margin: 10px auto;
+
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  border-bottom: 1px solid black;
+}
+
+#search {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 15px;
+  background: #f1f2f6;
+  border-radius: 30px;
+  width: 40%;
+  border: 1px solid #262627;
+  box-shadow: 0px 5px 10px rgba(0, 0, 0, 0.1);
+
+}
+
+#search input {
+  flex: 1;
+  padding: 5px;
+  outline: none;
+  border: none;
+  background: transparent;
+  font-size: 1rem;
+}
+
+#search:hover {
+  border: 1px solid green;
+}
+
+
+
+.dropdown-content {
+  display: none;
+  /* Hidden by default */
+  position: absolute;
+  top: 100%;
+  /* Position below the button */
+  left: 0;
+  background-color: #fde7ff;
+  box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
+  border-radius: 10px;
+  padding: 10px;
+  z-index: 10;
+  min-width: 300px;
+}
+
+.dropdown-content p {
+  margin: 0;
+  padding: 10px;
+  font-size: 0.9rem;
+  color: #333;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f1f1;
+}
+
+.dropdown-content p:last-child {
+  border-bottom: none;
+}
+
+.dropdown-content p:hover {
+  background-color: #f8f9fa;
+  border-radius: 5px;
+}
+
+
+
+
+
+
+.dropdown:hover .dropdown-content {
+  display: block;
+}
+
+@media screen and (max-width: 768px) {
+  .main-content {
+    display: none;
+  }
+
+  .second-main-content {
+    margin-left: 0;
+    width: 100vw;
+  }
+
+  .noti,
+  .log {
+    display: none;
+  }
+
+  .hello {
+    display: none;
+  }
+
+  * {
+    font-size: 14px;
+  }
+
+  .btn,
+  btn-primary {
+    padding: 2px;
+    background: none;
+    color: #030303;
+    border: none;
+
+  }
+
+  .btn i,
+  .btn-primary i {
+    font-size: 16px;
+    font-weight: bold;
+  }
+
+  .btn:hover {
+    all: unset;
+
+  }
+
+  .top {
+    justify-content: center;
+    gap: 12px;
+  }
+
+
+
+  .dropdown-content {
+    display: none;
+    /* Hidden by default */
+    position: absolute;
+    top: 100%;
+    /* Position below the button */
+    right: 0;
+    left: -237px;
+    margin: 0 auto;
+    background-color: #ffffff;
+
+    box-shadow: 0px 5px 15px rgba(0, 0, 0, 0.2);
+    border-radius: 10px;
+    padding: 5px;
+    z-index: 10;
+    min-width: 300px;
+    height: 200px;
+    overflow-y: auto;
+  }
+
+}
+
+
+
+.search-popup {
+  background: #fff;
+  border: 1px solid #bdbdbd;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  margin-top: 4px;
+  max-height: 250px;
+  overflow-y: auto;
+  z-index: 5000;
+  left: 0;
+}
+
+.search-result {
+  padding: 10px 16px;
+  cursor: pointer;
+  font-size: 1rem;
+  color: #222;
+  transition: background 0.2s;
+}
+
+.search-result:hover {
+  background: #f1f2f6;
+}
+
+/* ...keep your existing styles below... */
+</style>

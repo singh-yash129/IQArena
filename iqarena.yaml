@@ -1,0 +1,2548 @@
+openapi: 3.0.0
+info:
+  title: Quiz Master API
+  version: 1.0.0
+  description: API for the Quiz Master web application, enabling user and admin functionalities for quiz management, taking, and analytics.
+
+servers:
+  - url: http://localhost:5000
+    description: Local Development Server
+
+security:
+  - bearerAuth: []
+
+paths:
+  /user/register:
+    post:
+      summary: Register a new user or verify OTP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum: [register, verify-otp, resend-otp]
+                  description: Action to perform (register, verify-otp, resend-otp)
+                  example: register
+                username:
+                  type: string
+                  example: newuser
+                email:
+                  type: string
+                  format: email
+                  example: newuser@example.com
+                password:
+                  type: string
+                  format: password
+                  example: StrongPassword123!
+                otp:
+                  type: string
+                  nullable: true
+                  example: "123456"
+              required:
+                - action
+                - email
+      responses:
+        '200':
+          description: Success (OTP sent, OTP resent, or user registered successfully)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: OTP sent to email.
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: User registered successfully!
+        '400':
+          description: Bad request (e.g., missing fields, invalid action, OTP expired)
+        '401':
+          description: Invalid OTP
+        '404':
+          description: User not found or session expired (for resend-otp)
+        '500':
+          description: Failed to send OTP or error registering user
+
+  /user/login:
+    post:
+      summary: User login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  access_token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                  user:
+                    type: string
+                    example: username123
+        '401':
+          description: Invalid credentials
+        '400':
+          description: Invalid request data
+
+  /user/forgotPassword:
+    post:
+      summary: Handle forgot password actions (send OTP, verify OTP, reset password, resend OTP)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum: [forgot-password, verify-otp, reset-password, resend-otp]
+                  description: Action to perform
+                  example: forgot-password
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                otp:
+                  type: string
+                  nullable: true
+                  example: "123456"
+                password:
+                  type: string
+                  format: password
+                  nullable: true
+                  example: NewStrongPassword123!
+              required:
+                - action
+                - email
+      responses:
+        '200':
+          description: Success (OTP sent, verified, password reset, or OTP resent)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: OTP sent successfully.
+        '400':
+          description: Bad request (e.g., invalid OTP, password required)
+        '404':
+          description: User does not exist (for forgot-password action)
+
+
+  /user/{username}/badges:
+    get:
+      summary: Get badges data for a specific user
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Badges data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Badges data for username123
+
+  /user/{username}/analysis:
+    get:
+      summary: Get analysis data for a specific user
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Analysis data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Analysis data for username123
+
+  /user/{username}/lead:
+    get:
+      summary: Get leaderboard data for a specific user
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Leaderboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Leaderboard data for username123
+
+  /user/{username}/Dashboard/profile:
+    get:
+      summary: Get user profile details
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User profile data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+        '404':
+          description: User not found
+    post:
+      summary: Create or update user profile details
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdateRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+        '400':
+          description: No data provided
+        '404':
+          description: User not found
+    put:
+      summary: Update user profile details
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserProfileUpdateRequest'
+      responses:
+        '200':
+          description: Profile updated successfully
+        '400':
+          description: No data provided
+        '404':
+          description: User not found
+
+  /user/{username}/Dashboard/settings:
+    get:
+      summary: Get user settings
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User settings data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSettingsResponse'
+        '404':
+          description: User not found
+    post:
+      summary: Update user settings or perform specific actions (change password, deactivate, delete, monthly report)
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserSettingsUpdateRequest'
+      responses:
+        '200':
+          description: Settings updated successfully or action performed
+        '400':
+          description: No data provided or invalid request
+        '403':
+          description: Incorrect old password or invalid credentials
+        '404':
+          description: User not found
+    put:
+      summary: Update user settings or perform specific actions (change password, deactivate, delete, monthly report)
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserSettingsUpdateRequest'
+      responses:
+        '200':
+          description: Settings updated successfully or action performed
+        '400':
+          description: No data provided or invalid request
+        '403':
+          description: Incorrect old password or invalid credentials
+        '404':
+          description: User not found
+    delete:
+      summary: Delete user settings and user account
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User settings deleted successfully
+        '404':
+          description: User not found
+
+  /user/commonIssues:
+    post:
+      summary: Submit a common issue/help request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+                option:
+                  type: string
+                  example: Login Issue
+                comments:
+                  type: string
+                  example: I cannot log in after resetting my password.
+              required:
+                - email
+                - option
+                - comments
+      responses:
+        '200':
+          description: Issue submitted successfully or already pending
+        '500':
+          description: Error submitting issue
+
+  /admin/login:
+    post:
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Admin login successful
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: access_token_cookie=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Path=/; SameSite=Lax; Max-Age=3600
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Hello Admin
+        '401':
+          description: Invalid credentials
+
+  /admin/Dashboard:
+    get:
+      summary: Get admin dashboard data
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Admin dashboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  admin_user:
+                    type: string
+                    example: admin
+                  total_user:
+                    type: integer
+                  total_quiz:
+                    type: integer
+                  total_order:
+                    type: integer
+                  total_revenue:
+                    type: number
+                    format: float
+                  user_incre:
+                    type: integer
+                    description: Increment/decrement in users compared to previous period
+                  quiz_incre:
+                    type: integer
+                    description: Increment/decrement in quizzes compared to previous period
+                  order_incre:
+                    type: integer
+                    description: Increment/decrement in orders compared to previous period
+                  revenue_incre:
+                    type: number
+                    format: float
+                    description: Increment/decrement in revenue compared to previous period
+                  transaction_data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        transaction_id:
+                          type: string
+                        username:
+                          type: string
+                        payment_mode:
+                          type: string
+                        quiz_id:
+                          type: string
+                        payment_amount:
+                          type: number
+                          format: float
+                        status:
+                          type: string
+                  order_chart_data:
+                    type: object
+                    additionalProperties:
+                      type: integer
+                    description: Orders per month (month number as key, count as value)
+                  revenue_chart_data:
+                    type: object
+                    additionalProperties:
+                      type: number
+                      format: float
+                    description: Revenue per month (month number as key, amount as value)
+        '401':
+          description: Unauthorized (missing or invalid JWT)
+
+  /admin/logout:
+    post:
+      summary: Admin logout
+      responses:
+        '200':
+          description: Logged out successfully
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+                example: access_token_cookie=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; SameSite=Lax
+
+  /admin/Dashboard/generateQuiz:
+    get:
+      summary: Get all subjects
+      responses:
+        '200':
+          description: List of subjects
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subjects:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Subject'
+                  message:
+                    type: string
+                    example: No subject available
+    post:
+      summary: Create a new subject (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subject_name:
+                  type: string
+                  example: New Subject
+                subject_description:
+                  type: string
+                  example: Description for new subject
+                subject_image:
+                  type: string
+                  format: byte
+                  description: Base64 encoded image string
+                subject_level:
+                  type: string
+                  example: Beginner
+              required:
+                - subject_name
+                - subject_level
+      responses:
+        '201':
+          description: Subject created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Quiz generated successfully
+                  image:
+                    type: string
+                    example: filename.jpg
+        '400':
+          description: Invalid data or error saving image
+        '401':
+          description: Unauthorized
+
+  /admin/Dashboard/generateQuiz/{subject_id}:
+    put:
+      summary: Update a subject by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: subject_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subject_name:
+                  type: string
+                  example: Updated Subject Name
+                subject_level:
+                  type: string
+                  example: Intermediate
+                subject_description:
+                  type: string
+                  example: Updated description.
+                subject_image:
+                  type: string
+                  example: updated_image.jpg
+      responses:
+        '200':
+          description: Subject updated successfully
+        '404':
+          description: Subject not found
+        '401':
+          description: Unauthorized
+    delete:
+      summary: Delete a subject by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: subject_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Subject deleted successfully
+        '404':
+          description: Subject not found
+        '401':
+          description: Unauthorized
+
+  /admin/Dashboard/{id}/chapterSetup:
+    get:
+      summary: Get chapters for a specific subject
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            description: Subject ID
+      responses:
+        '200':
+          description: List of chapters for the subject
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subject:
+                    $ref: '#/components/schemas/Subject'
+                  chapters:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        chapter_id:
+                          type: string
+                        chapter_name:
+                          type: string
+                        description:
+                          type: string
+                        subject_id:
+                          type: string
+                        quiz_count:
+                          type: integer
+        '404':
+          description: Subject not found
+
+  /admin/chapters:
+    post:
+      summary: Create a new chapter (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chapter_name:
+                  type: string
+                  example: Chapter 1
+                description:
+                  type: string
+                  example: Introduction to the topic.
+                subject_id:
+                  type: string
+                  example: "subject-uuid-123"
+              required:
+                - chapter_name
+                - subject_id
+      responses:
+        '201':
+          description: Chapter added successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Chapter added successfully
+                  chapter_id:
+                    type: string
+        '400':
+          description: Missing required fields
+        '401':
+          description: Unauthorized
+
+  /admin/chapters/{chapter_id}:
+    put:
+      summary: Update a chapter by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: chapter_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chapter_name:
+                  type: string
+                  example: Updated Chapter Name
+                description:
+                  type: string
+                  example: Updated description for the chapter.
+      responses:
+        '200':
+          description: Chapter updated successfully
+        '404':
+          description: Chapter not found
+        '401':
+          description: Unauthorized
+    delete:
+      summary: Delete a chapter by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: chapter_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Chapter deleted successfully
+        '404':
+          description: Chapter not found
+        '401':
+          description: Unauthorized
+
+  /admin/Dashboard/{subject_id}/{chapter_id}/Quiz:
+    get:
+      summary: Get quizzes for a specific chapter within a subject
+      parameters:
+        - in: path
+          name: subject_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: chapter_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of quizzes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subject:
+                    $ref: '#/components/schemas/Subject'
+                  chapter:
+                    $ref: '#/components/schemas/Chapter'
+                  quizzes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        quiz_id:
+                          type: string
+                        quiz_name:
+                          type: string
+                        description:
+                          type: string
+                        timing:
+                          type: string
+                        total_questions:
+                          type: integer
+                        chapter_id:
+                          type: string
+                        premium:
+                          type: string
+                          enum: [free, premium]
+                        price:
+                          type: number
+                          format: float
+                        duration:
+                          type: string
+        '404':
+          description: Chapter not found
+
+  /admin/quizes:
+    post:
+      summary: Create a new quiz (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quiz_name:
+                  type: string
+                  example: Python Basics Quiz
+                description:
+                  type: string
+                  example: Test your knowledge on Python fundamentals.
+                duration:
+                  type: string
+                  example: "30 minutes"
+                premium:
+                  type: string
+                  enum: [free, premium]
+                  example: free
+                status:
+                  type: string
+                  example: active
+                price:
+                  type: number
+                  format: float
+                  example: 0.00
+                chapter_id:
+                  type: string
+                  example: "chapter-uuid-123"
+              required:
+                - quiz_name
+                - chapter_id
+                - duration
+                - price
+      responses:
+        '201':
+          description: Quiz added successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Quiz added successfully
+                  quiz_id:
+                    type: string
+        '400':
+          description: Missing required fields
+        '401':
+          description: Unauthorized
+
+  /admin/quizes/{quiz_id}/publish:
+    post:
+      summary: Publish a quiz (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quiz published successfully
+        '404':
+          description: Quiz not found
+        '401':
+          description: Unauthorized
+
+  /admin/quizes/{quiz_id}/unpublish:
+    post:
+      summary: Unpublish a quiz (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quiz unpublished successfully
+        '404':
+          description: Quiz not found
+        '401':
+          description: Unauthorized
+
+  /admin/quizes/{quiz_id}:
+    put:
+      summary: Update a quiz by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quiz_name:
+                  type: string
+                  example: Updated Python Quiz
+                description:
+                  type: string
+                  example: Updated description for the quiz.
+                timing:
+                  type: string
+                  example: "45 minutes"
+                premium:
+                  type: string
+                  enum: [free, premium]
+                  example: premium
+                status:
+                  type: string
+                  example: inactive
+              required:
+                - quiz_name
+                - description
+                - timing
+                - premium
+                - status
+      responses:
+        '200':
+          description: Quiz updated successfully
+        '404':
+          description: Quiz not found
+        '401':
+          description: Unauthorized
+    delete:
+      summary: Delete a quiz by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quiz deleted successfully
+        '404':
+          description: Quiz not found
+        '401':
+          description: Unauthorized
+
+  /admin/Dashboard/{quiz_id}/Question:
+    get:
+      summary: Get questions for a specific quiz
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of questions for the quiz
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quiz:
+                    type: object
+                    properties:
+                      quiz_id:
+                        type: string
+                      quiz_name:
+                        type: string
+                      total_question:
+                        type: integer
+                      quiz_description:
+                        type: string
+                  chapter:
+                    type: object
+                    properties:
+                      chapter_id:
+                        type: string
+                      chapter_name:
+                        type: string
+                  subject:
+                    type: object
+                    properties:
+                      subject_id:
+                        type: string
+                      subject_name:
+                        type: string
+                      subject_level:
+                        type: string
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        question_id:
+                          type: string
+                        description:
+                          type: string
+                        answer_type:
+                          type: string
+                          enum: [MCQ, Text, checkbox]
+                        difficulty:
+                          type: string
+                        options:
+                          type: array
+                          items:
+                            type: string
+                        correct_answer:
+                          type: string
+                        correct_options:
+                          type: array
+                          items:
+                            type: string
+                            enum: [OptionA, OptionB, OptionC, OptionD]
+                          description: For checkbox type, a list of correct options.
+        '404':
+          description: Quiz not found
+    post:
+      summary: Add a new question to a quiz (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionCreateRequest'
+      responses:
+        '201':
+          description: Question added successfully
+        '400':
+          description: Invalid data
+        '401':
+          description: Unauthorized
+
+  /admin/Dashboard/{quiz_id}/Question/{question_id}:
+    put:
+      summary: Update a question by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: question_id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionUpdateRequest'
+      responses:
+        '200':
+          description: Question updated successfully
+        '404':
+          description: Question not found
+        '401':
+          description: Unauthorized
+    delete:
+      summary: Delete a question by ID (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: quiz_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: question_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Question deleted successfully
+        '404':
+          description: Question not found
+        '401':
+          description: Unauthorized
+
+  /admin/Dashboard/helpsol:
+    get:
+      summary: Get help solutions data (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Help solutions data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    help_id:
+                      type: string
+                    help_subject:
+                      type: string
+                    help_description:
+                      type: string
+                    help_needed_name:
+                      type: string
+                    help_needed_email:
+                      type: string
+                    status:
+                      type: string
+                    created_at:
+                      type: string
+                      format: date-time
+        '401':
+          description: Unauthorized
+
+  /admin/Dashboard/reply:
+    post:
+      summary: Reply to a help issue and update its status (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                help_id:
+                  type: string
+                  example: "help-uuid-123"
+                status:
+                  type: string
+                  enum: [Pending, In Progress, Resolved]
+                  example: Resolved
+                message:
+                  type: string
+                  example: Your issue has been resolved.
+                subject:
+                  type: string
+                  example: Your Help Request Update
+                email:
+                  type: string
+                  format: email
+                  example: user@example.com
+              required:
+                - help_id
+                - status
+                - message
+                - subject
+                - email
+      responses:
+        '200':
+          description: Reply sent and status updated
+        '404':
+          description: Help issue not found
+        '401':
+          description: Unauthorized
+
+  /admin/search:
+    get:
+      summary: Search users, quizzes, subjects, and chapters (Admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+          description: Search query string
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                        name:
+                          type: string
+                  quizzes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        title:
+                          type: string
+                  subjects:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                  chapters:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+        '401':
+          description: Unauthorized
+
+  /admin/quizAnalytics/fullData:
+    get:
+      summary: Get full quiz analytics data (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Full quiz analytics data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  inf:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      active:
+                        type: integer
+                      upcoming:
+                        type: integer
+                      question:
+                        type: integer
+                      totalChange:
+                        type: number
+                        format: float
+                      activeChange:
+                        type: number
+                        format: float
+                      upcomingChange:
+                        type: number
+                        format: float
+                      questionChange:
+                        type: number
+                        format: float
+                  quizTable:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        numQuestions:
+                          type: integer
+                        visited:
+                          type: integer
+                        notVisited:
+                          type: integer
+                        time:
+                          type: string
+                        date:
+                          type: string
+                          format: date
+                        status:
+                          type: string
+                        premium:
+                          type: string
+                  quizUserTable:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                        highestScore:
+                          type: number
+                        avgScore:
+                          type: number
+                        lastActive:
+                          type: string
+                          nullable: true
+                        topper:
+                          type: string
+                          nullable: true
+                        tillAttempted:
+                          type: integer
+                        status:
+                          type: string
+                        premium:
+                          type: string
+                  attempted:
+                    type: integer
+                  attemptList:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          description: Unauthorized
+
+  /admin/userAnalytics/data:
+    get:
+      summary: Get user analytics data (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User analytics data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stats:
+                    type: object
+                    properties:
+                      totalUsers:
+                        type: integer
+                      totalUsersChange:
+                        type: number
+                        format: float
+                      activeUsers:
+                        type: integer
+                      activeUsersChange:
+                        type: number
+                        format: float
+                      quizUsers:
+                        type: integer
+                      quizUsersChange:
+                        type: number
+                        format: float
+                      delDeactRequests:
+                        type: string
+                      delDeactRequestsChange:
+                        type: number
+                        format: float
+                  users:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        username:
+                          type: string
+                        email:
+                          type: string
+                        accountCreation:
+                          type: string
+                          format: date
+                        quizAttempted:
+                          type: integer
+                        badges:
+                          type: integer
+                        lastActive:
+                          type: string
+                          nullable: true
+                        level:
+                          type: string
+                        status:
+                          type: string
+                  requests:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        username:
+                          type: string
+                        email:
+                          type: string
+                        accountCreation:
+                          type: string
+                          format: date
+                        requestDate:
+                          type: string
+                          format: date
+                        daysLeft:
+                          type: integer
+                        type:
+                          type: string
+                        status:
+                          type: string
+        '401':
+          description: Unauthorized
+
+  /admin/userAnalytics/approveRequest:
+    post:
+      summary: Approve user deactivation/deletion request (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: User ID
+              required:
+                - id
+      responses:
+        '200':
+          description: Request approved
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+
+  /admin/userAnalytics/rejectRequest:
+    post:
+      summary: Reject user deactivation/deletion request (Admin only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  description: User ID
+              required:
+                - id
+      responses:
+        '200':
+          description: Request rejected
+        '400':
+          description: Invalid request
+        '401':
+          description: Unauthorized
+
+  /admin/earnings:
+    get:
+      summary: Get detailed earnings data (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Earnings data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    transaction_id:
+                      type: string
+                    amount:
+                      type: number
+                      format: float
+                    timestamp:
+                      type: string
+                      format: date-time
+                    order_id:
+                      type: string
+                    quiz_id:
+                      type: string
+                    quiz_name:
+                      type: string
+        '401':
+          description: Unauthorized
+
+  /admin/orders:
+    get:
+      summary: Get all order details (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    order_id:
+                      type: string
+                    quiz_id:
+                      type: string
+                    quiz_name:
+                      type: string
+                    status:
+                      type: string
+                    timestamp:
+                      type: string
+                      format: date-time
+                    user_id:
+                      type: string
+        '401':
+          description: Unauthorized
+
+  /admin/transactions:
+    get:
+      summary: Get all transaction details (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    transaction_id:
+                      type: string
+                    order_id:
+                      type: string
+                    amount:
+                      type: number
+                      format: float
+                    status:
+                      type: string
+                    payment_mode:
+                      type: string
+                    timestamp:
+                      type: string
+                      format: date-time
+        '401':
+          description: Unauthorized
+
+  /admin/overview:
+    get:
+      summary: Get comprehensive admin overview data (Admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Comprehensive overview data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profileDataList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                        email_id:
+                          type: string
+                        subscription:
+                          type: string
+                        account_creation_date:
+                          type: string
+                          format: date-time
+                        first_name:
+                          type: string
+                        last_name:
+                          type: string
+                        date_of_birth:
+                          type: string
+                          nullable: true
+                        gender:
+                          type: string
+                          nullable: true
+                        profile_picture:
+                          type: string
+                          nullable: true
+                  communicationsDataList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                        primary_phone_number:
+                          type: string
+                        primary_email_id:
+                          type: string
+                        secondary_phone_number:
+                          type: string
+                          nullable: true
+                        secondary_email_id:
+                          type: string
+                          nullable: true
+                        preferred_Mobile_of_communication:
+                          type: string
+                          nullable: true
+                        preferred_email_of_communication:
+                          type: string
+                          nullable: true
+                        country_code:
+                          type: string
+                          nullable: true
+                        alt_country_code:
+                          type: string
+                          nullable: true
+                  educationDataList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                        education_level:
+                          type: string
+                          nullable: true
+                        education_stream:
+                          type: string
+                          nullable: true
+                        education_institute:
+                          type: string
+                          nullable: true
+                        education_start_date:
+                          type: string
+                          nullable: true
+                        education_end_date:
+                          type: string
+                          nullable: true
+                        education_percentage:
+                          type: string
+                          nullable: true
+                  quizRecords:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        username:
+                          type: string
+                        quiz_id:
+                          type: string
+                        quiz_name:
+                          type: string
+                        date:
+                          type: string
+                          format: date-time
+                        score:
+                          type: number
+                        max_score:
+                          type: number
+                        correct_answers:
+                          type: integer
+                        wrong_answers:
+                          type: integer
+                  pointsDataList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                        total_points:
+                          type: string
+                  badgesDataList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        badge_id:
+                          type: string
+                        username:
+                          type: string
+                        badge_name:
+                          type: string
+                        badge_description:
+                          type: string
+                  levelDataList:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        username:
+                          type: string
+                        level_name:
+                          type: string
+                        level_description:
+                          type: string
+                  averageScore:
+                    type: number
+                    format: float
+                  highScore:
+                    type: number
+                    format: float
+                  quizzes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        name:
+                          type: string
+                  quizRankData:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        username:
+                          type: string
+                        fullName:
+                          type: string
+                        avatar:
+                          type: string
+                        quizRank:
+                          type: number
+                        quizAttempted:
+                          type: integer
+                        level:
+                          type: string
+                        badges:
+                          type: integer
+                  globalRankData:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        username:
+                          type: string
+                        fullName:
+                          type: string
+                        avatar:
+                          type: string
+                        globalRank:
+                          type: number
+                        quizAttempted:
+                          type: integer
+                        level:
+                          type: string
+                        badges:
+                          type: integer
+        '401':
+          description: Unauthorized
+
+  /user/{username}/quiz/{quizid}/pay:
+    post:
+      summary: Handle payment for a premium quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: username
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: quizid
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: number
+                  format: float
+                  example: 9.99
+                payment_mode:
+                  type: string
+                  example: credit_card
+              required:
+                - amount
+      responses:
+        '200':
+          description: Payment successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  order_id:
+                    type: string
+                  transaction_id:
+                    type: string
+        '400':
+          description: Amount is required
+        '403':
+          description: Unauthorized
+        '500':
+          description: Payment failed
+
+  /user/logout:
+    post:
+      summary: User logout
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Logout successful.
+        '401':
+          description: Unauthorized
+
+  /user/dashboard/data:
+    get:
+      summary: Get data for user dashboard
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User dashboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  personal:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      dob:
+                        type: string
+                        format: date
+                      country_code:
+                        type: string
+                      mobile_number:
+                        type: string
+                      email:
+                        type: string
+                        format: email
+                      college:
+                        type: string
+                      branch:
+                        type: string
+                      rank:
+                        type: integer
+                      point:
+                        type: integer
+                      level:
+                        type: string
+                      badges:
+                        type: integer
+                      quiz:
+                        type: integer
+                      question:
+                        type: integer
+                      correct:
+                        type: integer
+                      incorrect:
+                        type: integer
+                      profile_picture:
+                        type: string
+                        nullable: true
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        title:
+                          type: string
+                        username:
+                          type: string
+                        quiz_id:
+                          type: string
+                        image:
+                          type: string
+                          nullable: true
+                        date:
+                          type: string
+                          format: date-time
+        '401':
+          description: Unauthorized
+
+  /user/badges:
+    get:
+      summary: Get badges earned by the current user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of user's badges
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    description:
+                      type: string
+                    points:
+                      type: integer
+        '401':
+          description: Unauthorized
+
+  /user/stats:
+    get:
+      summary: Get user statistics (e.g., total correct answers)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  correctAnswers:
+                    type: integer
+        '401':
+          description: Unauthorized
+
+  /user/attempts:
+    get:
+      summary: Get user quiz attempt statistics and history
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User attempt data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  totalQuiz:
+                    type: integer
+                  attemptedQuiz:
+                    type: integer
+                  totalQuestions:
+                    type: integer
+                  totalCorrect:
+                    type: integer
+                  totalIncorrect:
+                    type: integer
+                  totalSkipped:
+                    type: integer
+                  attemptHistory:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        quiz_id:
+                          type: string
+                        user_id:
+                          type: string
+                        subjectName:
+                          type: string
+                        chapterName:
+                          type: string
+                        quizName:
+                          type: string
+        '401':
+          description: Unauthorized
+
+  /user/global-rank:
+    get:
+      summary: Get global user rankings
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Global ranking data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    username:
+                      type: string
+                    fullName:
+                      type: string
+                    avatar:
+                      type: string
+                    globalRank:
+                      type: integer
+                    quizAttempted:
+                      type: integer
+                    level:
+                      type: string
+                    badges:
+                      type: integer
+        '401':
+          description: Unauthorized
+
+  /user/quiz-rank:
+    get:
+      summary: Get quiz-specific user rankings
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Quiz ranking data
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      username:
+                        type: string
+                      fullName:
+                        type: string
+                      avatar:
+                        type: string
+                      quizRank:
+                        type: integer
+                      quizAttempted:
+                        type: integer
+                      level:
+                        type: string
+                      badges:
+                        type: integer
+        '401':
+          description: Unauthorized
+
+  /user/quizzes:
+    get:
+      summary: Get list of all quizzes (for user context)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: List of quizzes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+        '401':
+          description: Unauthorized
+
+  /user/grid-data:
+    get:
+      summary: Get user activity grid data for a year
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: year
+          schema:
+            type: integer
+          description: Year for which to retrieve activity data (defaults to current year)
+      responses:
+        '200':
+          description: Activity grid data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gridData:
+                    type: array
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          date:
+                            type: string
+                            format: date
+                          quizAttempted:
+                            type: integer
+                          correct:
+                            type: integer
+                          incorrect:
+                            type: integer
+                          questions:
+                            type: integer
+                          highestScore:
+                            type: number
+                  monthStart:
+                    type: array
+                    items:
+                      type: integer
+        '401':
+          description: Unauthorized
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: user@example.com
+        password:
+          type: string
+          format: password
+          example: MySecretPassword
+    UserProfileResponse:
+      type: object
+      properties:
+        AccountCreationDate:
+          type: string
+          example: "2023-01-15 10:30:00"
+        LastUpdated:
+          type: string
+          example: "2023-10-27T14:00:00Z"
+        personal:
+          type: object
+          properties:
+            firstname:
+              type: string
+            lastname:
+              type: string
+            dob:
+              type: string
+              format: date
+            gender:
+              type: string
+            username:
+              type: string
+        Image:
+          type: object
+          properties:
+            subject_image:
+              type: string
+              nullable: true
+        communication:
+          type: object
+          properties:
+            PrimaryMail:
+              type: string
+              format: email
+            AltMail:
+              type: string
+              format: email
+              nullable: true
+            PrimaryNum:
+              type: string
+            AltNum:
+              type: string
+              nullable: true
+            pre_mobile:
+              type: string
+            pre_mail:
+              type: string
+            CountryCode:
+              type: string
+            AltCountryCode:
+              type: string
+              nullable: true
+        education:
+          type: object
+          properties:
+            level:
+              type: string
+            stream:
+              type: string
+            institute:
+              type: string
+            startYear:
+              type: string
+            endYear:
+              type: string
+            percentage:
+              type: string
+        social:
+          type: array
+          items:
+            type: object
+            properties:
+              domain:
+                type: string
+              favicon:
+                type: string
+              url:
+                type: string
+    UserProfileUpdateRequest:
+      type: object
+      properties:
+        Image:
+          type: object
+          properties:
+            subject_image:
+              type: string
+              description: Base64 encoded image string for profile picture
+        personal:
+          type: object
+          properties:
+            firstname:
+              type: string
+            lastname:
+              type: string
+            dob:
+              type: string
+              format: date
+            gender:
+              type: string
+        communication:
+          type: object
+          properties:
+            PrimaryMail:
+              type: string
+              format: email
+            AltMail:
+              type: string
+              format: email
+            PrimaryNum:
+              type: string
+            AltNum:
+              type: string
+            pre_mobile:
+              type: string
+            pre_mail:
+              type: string
+            CountryCode:
+              type: string
+            AltCountryCode:
+              type: string
+        education:
+          type: object
+          properties:
+            level:
+              type: string
+            stream:
+              type: string
+            institute:
+              type: string
+            startYear:
+              type: string
+            endYear:
+              type: string
+            percentage:
+              type: string
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              domain:
+                type: string
+              favicon:
+                type: string
+              url:
+                type: string
+          description: List of social media links.
+    UserSettingsResponse:
+      type: object
+      properties:
+        basic_settings:
+          type: object
+          properties:
+            default_screen_mode:
+              type: string
+        user_activity:
+          type: object
+          properties:
+            daily_reminder:
+              type: boolean
+            daily_reminder_time:
+              type: string
+            monthly_activity_report:
+              type: boolean
+        privacy:
+          type: object
+          properties:
+            profile_visibility:
+              type: boolean
+            two_step_authentication:
+              type: boolean
+    UserSettingsUpdateRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [change_password, deactivate_account, delete_account, monthly_report]
+          description: Specific action to perform (optional)
+        old_password:
+          type: string
+          format: password
+          nullable: true
+          description: Required for 'change_password'
+        new_password:
+          type: string
+          format: password
+          nullable: true
+          description: Required for 'change_password'
+        email:
+          type: string
+          format: email
+          nullable: true
+          description: Required for 'deactivate_account'
+        username:
+          type: string
+          nullable: true
+          description: Required for 'delete_account'
+        password:
+          type: string
+          format: password
+          nullable: true
+          description: Required for 'delete_account'
+        month:
+          type: string
+          nullable: true
+          description: Required for 'monthly_report'
+        basic_settings:
+          type: object
+          properties:
+            default_screen_mode:
+              type: string
+        user_activity:
+          type: object
+          properties:
+            daily_reminder:
+              type: string
+              enum: ["0", "1"]
+              description: "0" for false, "1" for true
+            daily_reminder_time:
+              type: string
+            monthly_activity_report:
+              type: string
+              enum: ["0", "1"]
+              description: "0" for false, "1" for true
+        privacy:
+          type: object
+          properties:
+            profile_visibility:
+              type: string
+              enum: ["0", "1"]
+              description: "0" for false, "1" for true
+            two_step_authentication:
+              type: string
+              enum: ["0", "1"]
+              description: "0" for false, "1" for true
+            two_factor_authentication_method:
+              type: string
+              nullable: true
+    Subject:
+      type: object
+      properties:
+        subject_id:
+          type: string
+          readOnly: true
+        subject_name:
+          type: string
+        subject_description:
+          type: string
+          nullable: true
+        subject_image:
+          type: string
+          nullable: true
+        subject_level:
+          type: string
+    Chapter:
+      type: object
+      properties:
+        chapter_id:
+          type: string
+          readOnly: true
+        chapter_name:
+          type: string
+        chapter_description:
+          type: string
+          nullable: true
+        subject_id:
+          type: string
+    QuestionCreateRequest:
+      type: object
+      required:
+        - QuestionDescription
+        - answertype
+        - difficultylevel
+      properties:
+        QuestionDescription:
+          type: string
+          example: What is the capital of France?
+        OptionA:
+          type: string
+          nullable: true
+          example: Paris
+        OptionB:
+          type: string
+          nullable: true
+          example: London
+        OptionC:
+          type: string
+          nullable: true
+          example: Berlin
+        OptionD:
+          type: string
+          nullable: true
+          example: Rome
+        CorrectAnswer:
+          type: string
+          nullable: true
+          description: For 'Text' type questions.
+          example: Paris
+        CorrectOption:
+          type: string
+          nullable: true
+          description: For 'MCQ' type questions, e.g., "OptionA".
+          example: OptionA
+        checkBoxA:
+          type: boolean
+          nullable: true
+          description: For 'checkbox' type questions.
+        checkBoxB:
+          type: boolean
+          nullable: true
+          description: For 'checkbox' type questions.
+        checkBoxC:
+          type: boolean
+          nullable: true
+          description: For 'checkbox' type questions.
+        checkBoxD:
+          type: boolean
+          nullable: true
+          description: For 'checkbox' type questions.
+        answertype:
+          type: string
+          enum: [MCQ, Text, checkbox]
+          example: MCQ
+        difficultylevel:
+          type: string
+          example: Easy
+    QuestionUpdateRequest:
+      type: object
+      properties:
+        QuestionDescription:
+          type: string
+        OptionA:
+          type: string
+        OptionB:
+          type: string
+        OptionC:
+          type: string
+        OptionD:
+          type: string
+        CorrectAnswer:
+          type: string
+          description: For 'Text' type questions.
+        CorrectOption:
+          type: string
+          description: For 'MCQ' type questions, e.g., "OptionA".
+        checkBoxA:
+          type: boolean
+          description: For 'checkbox' type questions.
+        checkBoxB:
+          type: boolean
+          description: For 'checkbox' type questions.
+        checkBoxC:
+          type: boolean
+          description: For 'checkbox' type questions.
+        checkBoxD:
+          type: boolean
+          description: For 'checkbox' type questions.
+        answertype:
+          type: string
+          enum: [MCQ, Text, checkbox]
+        difficultylevel:
+          type: string
+

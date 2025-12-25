@@ -1,0 +1,77 @@
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 15px;
+    color: #333;
+  }
+  body{
+    margin: 0px;
+  }
+  #logo img {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+  }
+  
+  #logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  
+  #links {
+    display: flex;
+    gap: 40px;
+  }
+  
+  #links a {
+    text-decoration: none;
+    font-size: 18px;
+    padding: 10px 15px;
+    color: #ffffff;
+    border-radius: 10px;
+    transition: background-color 0.3s, color 0.3s;
+  }
+  
+  #links a:hover {
+    background-color: #e9ecef;
+    border-radius: 10px;
+    color: #007bff;
+  }
+  
+  #links a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  
+  footer {
+    text-align: center;
+    padding: 1rem;
+    margin-top: 2rem;
+    font-size: 0.875rem;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    z-index: 999;
+    right: 0;
+    
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Moo+Lah+Lah&display=swap');
+
+  
+#logo  h1{
+  font-family: "Moo Lah Lah", serif;
+  font-weight: 500;
+  font-style: normal;
+  color: rgb(255, 255, 255);
+  font-style: oblique;
+  font-size: 31px;
+  margin: 0;
+  text-shadow: #b844a8 0px 0px 10px, #bc3fb8 0px 0px 10px, #a022b9 0px 0px 10px;
+}
+
+*{
+  font-family: 'Times New Roman', Times, serif;
+}
